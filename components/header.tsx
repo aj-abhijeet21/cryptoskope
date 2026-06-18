@@ -10,10 +10,12 @@ import {
   LayoutGridIcon, 
   Search, 
   UserRoundIcon, 
+  CheckIcon,
   WalletIcon,
   LogOutIcon,
   GithubIcon,
-  TwitterIcon
+  TwitterIcon,
+  CopyIcon
 } from "lucide-react"
 import { Input } from "./ui/input"
 import { useState, useRef } from "react"
@@ -30,8 +32,10 @@ export function Header() {
   const [highlighted, setHighlighted] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const { account, isConnecting, error, connectWallet, toggleWalletMenu, isOpen } = useWallet();
+  const { account, isConnecting, error, connectWallet, toggleWalletMenu, isOpen, copyAddress: copyAddressFromHook } = useWallet();
   const { data: session } = useSession();
+  const [copied, setCopied] = useState(false);
+
 
   const filtered = search.trim()
     ? cryptos.filter(c =>
@@ -84,6 +88,14 @@ export function Header() {
       toggleWalletMenu();
     } else {
       connectWallet();
+    }
+  };
+
+  const copyAddress = () => {
+    if (account) {
+      copyAddressFromHook();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -156,23 +168,36 @@ export function Header() {
           
           <div className="flex items-center gap-1 md:gap-2">
             <div className="relative">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="rounded-full flex items-center gap-2 px-3"
-                onClick={handleWalletClick}
-                disabled={isConnecting}
-              >
-                <WalletIcon className="h-5 w-5" />
-                <span>
-                  {isConnecting 
-                    ? "Connecting..." 
-                    : account 
-                      ? `${account.slice(0, 6)}...${account.slice(-4)}`
-                      : "Connect Wallet"
-                  }
-                </span>
-              </Button>
+              {account ? (
+                <div className="flex items-center rounded-full border border-gray-200 dark:border-gray-800">
+                  <Button size="sm" variant="ghost" className="rounded-full" onClick={handleWalletClick}>
+                    {`${account.slice(0, 6)}...${account.slice(-4)}`}
+                  </Button>
+                  <Button
+                    variant={'outline'}
+                    size='icon'
+                    onClick={copyAddress}
+                    className="rounded-full border-border"
+                    title="Copy address"
+                    disabled={copied}
+                  >
+                    {copied ? <CheckIcon className="h-4 w-4 text-green-500" /> :  <CopyIcon className="h-4 w-4" />}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full flex items-center gap-2 px-3"
+                  onClick={connectWallet}
+                  disabled={isConnecting}
+                >
+                  <WalletIcon className="h-5 w-5" />
+                  <span>
+                    {isConnecting ? "Connecting..." : "Connect Wallet"}
+                  </span>
+                </Button>
+              )}
               {isOpen && <WalletPopup />}
             </div>
             <ThemeToggle />
