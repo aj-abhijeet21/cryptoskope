@@ -1,11 +1,11 @@
 import { Button } from "./ui/button"
-import { WalletIcon, CopyIcon, ExternalLinkIcon, LogOutIcon, ChevronRightIcon, NetworkIcon } from "lucide-react"
+import { WalletIcon, CopyIcon, CheckIcon, ExternalLinkIcon, LogOutIcon, ChevronRightIcon, NetworkIcon } from "lucide-react"
 import { useWallet } from "@/hooks/useWallet"
 import { useState } from "react"
 import { Separator } from "./ui/separator"
 
 export function WalletPopup() {
-  const { account, balance, network, disconnectWallet } = useWallet();
+  const { account, balance, network, disconnectWallet, copyAddress: copyAddressFromHook } = useWallet();
   const [copied, setCopied] = useState(false);
 
   const getNetworkIcon = (chainId: string) => {
@@ -27,7 +27,7 @@ export function WalletPopup() {
 
   const copyAddress = () => {
     if (account) {
-      navigator.clipboard.writeText(account);
+      copyAddressFromHook();
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -111,13 +111,14 @@ export function WalletPopup() {
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Address</span>
             <div className="flex items-center gap-2">
-              <Button
+                <Button
                 variant="ghost"
                 size="sm"
                 className="h-8 w-8 p-0 hover:bg-primary/20"
                 onClick={copyAddress}
+                disabled={copied}
               >
-                <CopyIcon className="h-4 w-4" />
+              {copied ? <CheckIcon className="h-4 w-4 text-green-500" /> :  <CopyIcon className="h-4 w-4" />}
               </Button>
               <Button
                 variant="ghost"
