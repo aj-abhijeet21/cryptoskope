@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-
+import { ethers } from 'ethers';
+import { toast } from './use-toast';
 declare global {
   interface Window {
     ethereum?: {
@@ -26,6 +27,13 @@ export const useWallet = () => {
   const [network, setNetwork] = useState<NetworkInfo | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
+  const getProvider = () => {
+    if(!window.ethereum){
+      return null;
+    }
+    return new ethers.providers.Web3Provider(window.ethereum);
+  }
+
   const getNetworkInfo = async (chainId: string): Promise<NetworkInfo> => {
     const networks: { [key: string]: string } = {
       '1': 'Ethereum Mainnet',
@@ -41,25 +49,25 @@ export const useWallet = () => {
   };
 
   const updateBalance = async (address: string) => {
-    if (!window.ethereum) return;
+    const provider = getProvider();
+    if(!provider) return;
+
     try {
-      const balance = await window.ethereum.request({
-        method: 'eth_getBalance',
-        params: [address, 'latest'],
-      });
-      // Convert from wei to ETH
-      const ethBalance = (parseInt(balance, 16) / 1e18).toFixed(4);
-      setBalance(ethBalance);
+      const balance = await provider.getBalance(address);
+      setBalance(ethers.utils.formatEther(balance).slice(0,6));
     } catch (err) {
       console.error('Error fetching balance:', err);
     }
   };
 
   const updateNetwork = async () => {
-    if (!window.ethereum) return;
+    const provider = getProvider();
+    if(!provider) return;
+    
     try {
-      const chainId = await window.ethereum.request({ method: 'eth_chainId' });
-      const networkInfo = await getNetworkInfo(chainId);
+      const network = await provider.getNetwork();
+      const chainId = network.chainId.toString();
+      const networkInfo = await getNetworkInfo(chainId)
       setNetwork(networkInfo);
     } catch (err) {
       console.error('Error fetching network:', err);
@@ -72,19 +80,21 @@ export const useWallet = () => {
 
     // Check if already connected
     const checkConnection = async () => {
-      if (window.ethereum) {
+      const provider = getProvider();
+      if(!provider) return;
+      
         try {
-          const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+          const accounts = await provider.listAccounts();
           if (accounts.length > 0) {
-            setAccount(accounts[0]);
-            updateBalance(accounts[0]);
+            const address = accounts[0];
+            setAccount(address);
+            updateBalance(address);
             updateNetwork();
           }
         } catch (err) {
           console.error('Error checking connection:', err);
         }
       }
-    };
 
     checkConnection();
 
@@ -130,12 +140,16 @@ export const useWallet = () => {
     setError(null);
 
     try {
-      const accounts = await window.ethereum.request({
-        method: 'eth_requestAccounts',
-      });
-      setAccount(accounts[0]);
-      updateBalance(accounts[0]);
-      updateNetwork();
+      const provider = getProvider();
+      if(!provider) return
+      await provider.send("eth_requestAccounts", []);
+
+      const signer = await provider.getSigner();
+      const address = await signer.getAddress();
+
+      setAccount(address);
+      await updateBalance(address);
+      await updateNetwork();
       setIsOpen(true);
     } catch (err) {
       setError('Failed to connect wallet');
@@ -156,6 +170,25 @@ export const useWallet = () => {
     setIsOpen(!isOpen);
   };
 
+  const copyAddress = async () => {
+    if(!account) return;
+    try {
+      await navigator.clipboard.writeText(account);
+      toast({
+        title: "Copied!",
+        description: "Wallet address copied successfully!"
+      });
+    }
+    catch(e){
+      toast({
+        title: "Failed to copy!",
+        description: "Could not copy address.",
+        variant: "destructive"
+      })
+    }
+  }
+
+
   return {
     isMetaMaskInstalled,
     account,
@@ -167,5 +200,6 @@ export const useWallet = () => {
     connectWallet,
     disconnectWallet,
     toggleWalletMenu,
+    copyAddress
   };
 }; 
